@@ -9,8 +9,9 @@ export const dbConfigured = () => Boolean(process.env.DATABASE_URL);
 
 export function db(): PrismaClient {
   if (!g.prisma) {
-    if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL is not set");
-    g.prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) });
+    // Creating the client does not connect, so the app can build without a database (for example a first
+    // deploy before the database is added). Callers check dbConfigured(); a query without a URL fails loudly.
+    g.prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL || "postgresql://not-configured.invalid/none" }) });
   }
   return g.prisma;
 }
