@@ -11,7 +11,7 @@ export function checkEnv(env: Env): string[] {
   if (has("DATABASE_URL")) {
     if (!has("BETTER_AUTH_SECRET")) p.push("BETTER_AUTH_SECRET is required when DATABASE_URL is set");
     else if ((env.BETTER_AUTH_SECRET ?? "").length < 32) p.push("BETTER_AUTH_SECRET should be at least 32 characters");
-    if (!has("BETTER_AUTH_URL")) p.push("BETTER_AUTH_URL is required when DATABASE_URL is set (the site's public URL)");
+    if (!has("BETTER_AUTH_URL") && !has("VERCEL_PROJECT_PRODUCTION_URL")) p.push("BETTER_AUTH_URL is required when DATABASE_URL is set (the site's public URL)");
   }
   group("Email", ["RESEND_API_KEY", "MAIL_FROM"]);
   group("Turnstile", ["TURNSTILE_SECRET_KEY", "NEXT_PUBLIC_TURNSTILE_SITE_KEY"]);

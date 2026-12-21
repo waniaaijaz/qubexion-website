@@ -11,11 +11,14 @@ import { clientIp, hashIp } from "./request";
 import { sendMail } from "./email/send";
 import { passwordReset } from "./email/templates";
 import { can, type Permission } from "@/lib/permissions";
+import { publicUrl, trustedOrigins } from "./public-url";
 
 // Admin sign-in only. There is no public sign-up: admins add users in /admin/users,
 // and the first admin is created with `npm run admin:create`.
 export const auth = betterAuth({
   database: prismaAdapter(db(), { provider: "postgresql" }),
+  baseURL: publicUrl(),
+  trustedOrigins: trustedOrigins(),
   emailAndPassword: {
     enabled: true,
     disableSignUp: true,

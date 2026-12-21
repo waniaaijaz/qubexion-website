@@ -2,6 +2,17 @@
 
 Nothing deploys automatically. These are the steps for a manual deploy.
 
+## Easiest path: Vercel + Neon
+
+1. Import the GitHub repo in Vercel (framework is detected as Next.js).
+2. In the project, Storage > add Neon Postgres. It sets `DATABASE_URL` and `DATABASE_URL_UNPOOLED`.
+3. Environment variables: `BETTER_AUTH_SECRET` (32+ random characters), `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+4. Deploy. The `vercel-build` script applies migrations and creates the first admin
+   (`scripts/deploy-setup.ts`), then builds. `BETTER_AUTH_URL` can stay empty on Vercel: the production
+   domain is used.
+5. Remove `ADMIN_PASSWORD` after the first deploy. Add the domain under Settings > Domains.
+6. `vercel.json` runs the follow-up reminder job once a day (Hobby plan limit) once `CRON_SECRET` is set.
+
 ## Host
 
 Any Node.js 20.9+ host that runs Next.js (Vercel, Render, Railway, a VPS with `npm start` behind a proxy).

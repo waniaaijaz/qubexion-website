@@ -1,10 +1,10 @@
 import "server-only";
-import { site } from "@/config/site";
+import { publicUrl } from "../public-url";
 import { db } from "../db";
 import { sendMail, type SendResult } from "./send";
 import { adminNewLead, assigneeFollowUp, clientConfirmation, type LeadForMail } from "./templates";
 
-const base = () => process.env.BETTER_AUTH_URL ?? site.url;
+const base = publicUrl;
 export const leadAdminUrl = (id: string) => `${base()}/admin/leads/${id}`;
 
 // 1 + 2: team notification and customer confirmation for a new inquiry.
