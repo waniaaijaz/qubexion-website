@@ -1,0 +1,14 @@
+# Local Postgres for development: docker compose up -d
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: qubexion
+      POSTGRES_PASSWORD: qubexion
+      POSTGRES_DB: qubexion
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:

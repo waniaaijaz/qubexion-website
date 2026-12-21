@@ -1,9 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Newsreader, Hanken_Grotesk, Geist } from "next/font/google";
 import "./globals.css";
-import { Header } from "@/components/site/Header";
-import { Footer } from "@/components/site/Footer";
-import { SiteMotion } from "@/components/site/SiteMotion";
 import { site } from "@/config/site";
 
 const newsreader = Newsreader({ subsets: ["latin"], variable: "--font-newsreader", display: "swap", weight: ["400", "500"], style: ["normal", "italic"] });
@@ -38,14 +35,11 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className={`${newsreader.variable} ${hanken.variable} ${geist.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: introScript }} />
+        {process.env.NEXT_PUBLIC_PLAUSIBLE_SRC && <script defer data-domain={new URL(site.url).hostname} src={process.env.NEXT_PUBLIC_PLAUSIBLE_SRC} />}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(orgLd) }} />
       </head>
       <body>
-        <a href="#main" className="skip">Skip to content</a>
-        <Header />
-        <main id="main">{children}</main>
-        <Footer />
-        <SiteMotion />
+        {children}
       </body>
     </html>
   );

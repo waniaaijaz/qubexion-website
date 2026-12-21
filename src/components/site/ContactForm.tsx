@@ -5,13 +5,14 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
-import { ATTACH, BUDGETS, KINDS, TIMELINES, leadSchema } from "@/lib/validation/lead";
+import { Turnstile } from "./Turnstile";
+import { BUDGETS, KINDS, TIMELINES, leadSchema } from "@/lib/validation/lead";
 
 type In = z.input<typeof leadSchema>;
 type Out = z.output<typeof leadSchema>;
 type Opt = { slug: string; title: string };
 
-const STEPS = ["Contact", "Project", "Files and send"] as const;
+const STEPS = ["Contact", "Project", "Send"] as const;
 const STEP_FIELDS: (keyof In)[][] = [
   ["fullName", "email", "phone", "company", "country"],
   ["service", "industry", "description", "kind", "budget", "timeline"],
@@ -19,13 +20,12 @@ const STEP_FIELDS: (keyof In)[][] = [
 ];
 const DRAFT_KEY = "qx-inquiry-draft";
 
-type Status = { kind: "idle" } | { kind: "sending" } | { kind: "done" } | { kind: "error"; message: string };
+type Status = { kind: "idle" } | { kind: "sending" } | { kind: "done"; mailed: boolean } | { kind: "error"; message: string };
 
 export function ContactForm({ services, industries, email }: { services: Opt[]; industries: Opt[]; email: string }) {
   const [step, setStep] = useState(0);
-  const [files, setFiles] = useState<File[]>([]);
-  const [fileError, setFileError] = useState("");
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [captcha, setCaptcha] = useState("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
 
@@ -70,32 +70,21 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
     if (await trigger(STEP_FIELDS[step])) setStep((s) => s + 1);
   };
 
-  const onFiles = (list: FileList | null) => {
-    setFileError("");
-    const picked = Array.from(list ?? []);
-    const all = [...files, ...picked];
-    if (all.length > ATTACH.maxFiles) return setFileError(`You can attach up to ${ATTACH.maxFiles} files.`);
-    for (const f of picked) {
-      const ext = f.name.slice(f.name.lastIndexOf(".")).toLowerCase();
-      if (!ATTACH.ext.includes(ext)) return setFileError(`${f.name}: only ${ATTACH.ext.join(", ")} files are accepted.`);
-      if (f.size > ATTACH.maxBytes) return setFileError(`${f.name} is larger than 10 MB.`);
-    }
-    setFiles(all);
-  };
-
   const onSubmit = async (data: Out) => {
     setStatus({ kind: "sending" });
     try {
-      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, turnstileToken: captcha }) });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
         sessionStorage.removeItem(DRAFT_KEY);
-        setStatus({ kind: "done" });
+        setStatus({ kind: "done", mailed: Boolean(json.mailed) });
         return;
       }
       const message = json.error === "not_configured"
         ? "Online inquiries are not connected yet, so your message was not sent. Your answers are saved on this page. Please email us in the meantime."
         : json.error === "validation" ? "Some answers need checking. Please review the steps and try again."
+        : json.error === "rate_limited" ? "Too many inquiries were sent from this connection. Please wait a few minutes and try again."
+        : json.error === "captcha" ? "The spam check did not pass. Please complete it and try again."
         : "We could not send your inquiry. Your answers are saved. Please try again or email us.";
       setStatus({ kind: "error", message });
     } catch {
@@ -113,7 +102,7 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
     return (
       <div className="notice" role="status">
         <h2 className="h3">Thank you. Your inquiry has been received.</h2>
-        <p className="muted" style={{ margin: "8px 0 0" }}>An engineer will reply within one working day. A confirmation has been sent to your email.</p>
+        <p className="muted" style={{ margin: "8px 0 0" }}>An engineer will reply within one working day.{status.mailed ? " A confirmation has been sent to your email." : ""}</p>
       </div>
     );
   }
@@ -164,29 +153,13 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
       </div>
 
       <div style={{ display: step === 2 ? "grid" : "none", gap: 20 }}>
-        <div className="field">
-          <label htmlFor="files">Project brief, requirements or reference files <span className="hint">(optional)</span></label>
-          <p className="hint" id="files-hint">Up to 3 files, 10 MB each. PDF, Word, PNG or JPG.</p>
-          <input id="files" type="file" multiple accept={ATTACH.ext.join(",")} aria-describedby="files-hint" onChange={(e) => { onFiles(e.target.files); e.target.value = ""; }} style={{ minHeight: 44 }} />
-          {fileError && <p className="err" role="alert">{fileError}</p>}
-          {files.length > 0 && (
-            <ul className="plain" style={{ marginTop: 8 }}>
-              {files.map((f, i) => (
-                <li key={f.name + i} style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
-                  <span>{f.name} <span className="hint">({(f.size / 1024 / 1024).toFixed(1)} MB)</span></span>
-                  <button type="button" className="link" style={{ background: "none", border: 0, cursor: "pointer", font: "inherit", minHeight: 44 }} onClick={() => setFiles(files.filter((_, j) => j !== i))}>Remove</button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <p className="hint">File upload is connected in the backend phase. Files are listed here but not sent yet.</p>
-        </div>
+        <p className="muted" style={{ margin: 0 }}>Have a brief or reference files? Email them after you send this, and we will add them to your inquiry.</p>
         <label style={{ display: "flex", gap: 12, alignItems: "flex-start", fontWeight: 400 }}>
           <input type="checkbox" style={{ marginTop: 6, width: 18, height: 18 }} {...reg("consent")} {...a11y("consent")} />
           <span>I agree that Qubexion Tech may store these details to reply to my inquiry, as described in the <Link className="link" href="/privacy">privacy policy</Link>.</span>
         </label>
         {err("consent")}
-        <p className="hint">Spam protection (Cloudflare Turnstile) is added in the integrations phase.</p>
+        <Turnstile onToken={setCaptcha} />
       </div>
 
       {status.kind === "error" && (

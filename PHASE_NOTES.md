@@ -37,3 +37,16 @@ unzip qubexion-web.zip && cd qubexion-web
 npm install
 npm run dev
 ```
+
+# Phase 3: backend
+
+- Postgres + Prisma 7: leads, notes, history events, rate-limit table, Better Auth tables (`prisma/schema.prisma`).
+- Contact form saves real inquiries (`/api/leads`). Rate limit, honeypot, optional Turnstile, optional Resend emails.
+  The form no longer shows a file picker: files are not uploaded yet (needs S3 or R2), so it asks people to email them.
+- Admin at `/admin`: sign-in, overview, inquiries list with search, filter, pages and CSV export, and a detail page
+  for status, assignee, notes and history. Admins are created from the terminal (`npm run admin:create`).
+- Security headers and CSP, `noindex` on admin, server-side session checks on every admin page and action.
+- Tests (Vitest, including the real API against Postgres), `docker-compose.yml`, and GitHub Actions CI.
+- Secrets: `.env*` is git-ignored except `.env.example`, which holds placeholders only. No real credentials are in the repo.
+
+Not built yet: file uploads, CMS for services/articles (content is still in `src/content/`), Plausible dashboard setup.

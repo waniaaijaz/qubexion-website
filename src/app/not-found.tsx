@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { Header } from "@/components/site/Header";
+import { Footer } from "@/components/site/Footer";
 
 export default function NotFound() {
   return (
+    <>
+    <Header />
+    <main id="main">
     <section className="wrap section">
       <p className="label">Error 404</p>
       <h1 className="h1" style={{ marginTop: 16 }}>This page does not exist</h1>
@@ -12,5 +17,8 @@ export default function NotFound() {
         <li><Link className="link" href="/contact">Contact</Link></li>
       </ul>
     </section>
+    </main>
+    <Footer />
+    </>
   );
 }
