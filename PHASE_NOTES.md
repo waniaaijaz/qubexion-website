@@ -50,3 +50,17 @@ npm run dev
 - Secrets: `.env*` is git-ignored except `.env.example`, which holds placeholders only. No real credentials are in the repo.
 
 Not built yet: file uploads, CMS for services/articles (content is still in `src/content/`), Plausible dashboard setup.
+
+# Phase 4: CMS, files, roles, email workflows
+
+- CMS in `/admin/content`: services, industries, projects (with screenshots), articles (markdown, categories,
+  tags, cover, scheduled publishing), FAQs, testimonials (shown only when verified). Draft, published, archived.
+  The site reads the database and falls back to the built-in content until it is imported.
+- Site settings (contact details, hours, booking link, social links) editable in the admin.
+- Media library and inquiry attachments on a private S3/R2 bucket with signed URLs, type and signature checks, quota.
+- Users and roles (admin, editor), password reset, change password, sign out other sessions, audit log.
+- Email: HTML and text templates, log with retry, no duplicates, assignment emails, follow-up reminders (cron).
+- Inquiries: archive status, follow-up dates, sort, delete only for spam/lost/archived, double-submit protection.
+- Admin redesigned with a sidebar, new-inquiry badge and notice, analytics page (database plus Plausible).
+- Public JSON API for services, industries, projects and articles. Playwright end-to-end tests; CI runs them.
+- Docs in `docs/`.

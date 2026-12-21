@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Cta, PageHero } from "@/components/site/Bits";
-import { site } from "@/config/site";
+import { getSettings } from "@/lib/content/repo";
 
 export const metadata: Metadata = { title: "About", description: "Qubexion Tech is a software studio in Pakistan that builds systems around how businesses actually work.", alternates: { canonical: "/about" } };
 
@@ -12,7 +12,8 @@ const values = [
   { t: "Leave you in control", d: "Your code, your data, your accounts, documented and handed over." },
 ];
 
-export default function AboutPage() {
+export default async function AboutPage() {
+  const site = await getSettings();
   return (
     <>
       <PageHero crumbs={[{ label: "About" }]} title="A software studio that starts with how you work" lede="Qubexion Tech builds custom software, apps and AI systems for businesses in Pakistan and abroad. We are a small team of engineers, designers and analysts who stay with a project from the first conversation to support after launch." />
@@ -43,8 +44,8 @@ export default function AboutPage() {
       </section>
 
       {/* Team and timeline sections appear once verified information is added in /admin. */}
-      {!site.founded.confirm && (
-        <section className="wrap section-tight rule"><p className="lede">Building software since {site.founded.year}.</p></section>
+      {site.showFounded && site.foundedYear && (
+        <section className="wrap section-tight rule"><p className="lede">Building software since {site.foundedYear}.</p></section>
       )}
 
       <Cta source="about" />

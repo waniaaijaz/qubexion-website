@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cta, PageHero, Rows } from "@/components/site/Bits";
-import { services } from "@/content/services";
+import { getServices } from "@/lib/content/repo";
 
 export const metadata: Metadata = {
   title: "Services",
@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/services" },
 };
 
-export default function ServicesPage() {
+export default async function ServicesPage() {
+  const services = await getServices();
   return (
     <>
       <PageHero crumbs={[{ label: "Services" }]} title="What we build, and how it helps" lede="Each service starts the same way: we learn how the work is done today. Pick one to see the problems it solves and what you receive." />

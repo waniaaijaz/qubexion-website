@@ -3,7 +3,7 @@ import { Intro } from "@/components/site/Intro";
 import { Globe } from "@/components/site/Globe";
 import { Reel } from "@/components/site/Reel";
 import { IconPaths, ICON_VIEWBOX } from "@/components/site/Logo";
-import { industries } from "@/content/industries";
+import { getIndustries, getTestimonials } from "@/lib/content/repo";
 
 // Home, built as a run of animated hero sections: each one is a short centred headline and one moving thing.
 
@@ -19,7 +19,8 @@ function Mark() {
   return <svg viewBox={ICON_VIEWBOX} aria-hidden="true" className="mk"><IconPaths /></svg>;
 }
 
-export default function Home() {
+export default async function Home() {
+  const [industries, testimonials] = await Promise.all([getIndustries(), getTestimonials()]);
   return (
     <div className="v7">
       <Intro />
@@ -141,6 +142,23 @@ export default function Home() {
         </div>
         <div className="globe-box"><Globe label="Globe turning, with Pakistan marked" /></div>
       </section>
+
+      {/* Verified testimonials only, shown once the team adds approved ones in /admin */}
+      {testimonials.length > 0 && (
+        <section className="s s-light">
+          <div className="in">
+            <h2 className="t2" data-words>What clients say</h2>
+            <div className="quotes">
+              {testimonials.map((t) => (
+                <figure key={t.name + t.quote.slice(0, 20)}>
+                  <blockquote>{t.quote}</blockquote>
+                  <figcaption><b>{t.name}</b>{t.role || t.company ? <span>{[t.role, t.company].filter(Boolean).join(", ")}</span> : null}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 8. Circle reveal CTA */}
       <section className="s s-cta" data-circle>

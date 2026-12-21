@@ -30,6 +30,8 @@ model User {
   assigned      Lead[]    @relation("LeadAssignee")
   notes         LeadNote[]
   events        LeadEvent[]
+  media         MediaAsset[]
+  audit         AuditLog[]
 
   @@map("user")
 }
@@ -90,6 +92,7 @@ enum LeadStatus {
   PROPOSAL
   WON
   LOST
+  ARCHIVED
   SPAM
 }
 
@@ -115,11 +118,18 @@ model Lead {
   userAgent   String?
   assigneeId  String?
   assignee    User?       @relation("LeadAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  followUpAt  DateTime?
+  followUpSentAt DateTime?
+  // Sent by the form once per draft, so a double submit does not create two leads.
+  idempotencyKey String?  @unique
   notes       LeadNote[]
   events      LeadEvent[]
+  attachments LeadAttachment[]
+  emails      EmailLog[]
 
   @@index([status, createdAt])
   @@index([email])
+  @@index([followUpAt])
   @@map("lead")
 }
 
@@ -152,11 +162,255 @@ model LeadEvent {
   @@map("lead_event")
 }
 
-// Simple fixed-window rate limit when Redis is not configured.
-model RateLimit {
+// Fixed-window counters for the contact form and uploads when Redis is not configured.
+model Throttle {
   key       String   @id
   count     Int
   resetAt   DateTime
 
+  @@map("throttle")
+}
+
+// Better Auth's own sign-in rate limit, kept in the database so it works across server instances.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
   @@map("rate_limit")
+}
+
+// Private files attached to an inquiry. Stored in object storage; only the key is kept here.
+model LeadAttachment {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  leadId    String
+  lead      Lead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  key       String   @unique
+  filename  String
+  mime      String
+  size      Int
+
+  @@index([leadId])
+  @@map("lead_attachment")
+}
+
+// ---------- Email ----------
+
+enum EmailStatus {
+  SENT
+  FAILED
+  SKIPPED
+}
+
+// One row per email attempt. dedupeKey stops the same workflow sending twice.
+model EmailLog {
+  id         String      @id @default(cuid())
+  createdAt  DateTime    @default(now())
+  kind       String
+  to         String
+  subject    String
+  status     EmailStatus
+  attempts   Int         @default(1)
+  providerId String?
+  error      String?
+  dedupeKey  String?     @unique
+  leadId     String?
+  lead       Lead?       @relation(fields: [leadId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("email_log")
+}
+
+// ---------- Audit ----------
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  actorEmail String?
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ipHash    String?
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@map("audit_log")
+}
+
+// ---------- Content (CMS) ----------
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+// Services, industries and projects keep their page sections in `data` (validated by Zod
+// schemas in src/lib/content/schemas.ts), and the fields used for lists and SEO as columns.
+model Service {
+  id             String        @id @default(cuid())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  slug           String        @unique
+  title          String
+  status         ContentStatus @default(DRAFT)
+  sortOrder      Int           @default(0)
+  seoTitle       String?
+  seoDescription String?
+  data           Json
+
+  @@index([status, sortOrder])
+  @@map("service")
+}
+
+model Industry {
+  id             String        @id @default(cuid())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  slug           String        @unique
+  title          String
+  status         ContentStatus @default(DRAFT)
+  sortOrder      Int           @default(0)
+  seoTitle       String?
+  seoDescription String?
+  data           Json
+
+  @@index([status, sortOrder])
+  @@map("industry")
+}
+
+model Project {
+  id             String         @id @default(cuid())
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  slug           String         @unique
+  title          String
+  status         ContentStatus  @default(DRAFT)
+  sortOrder      Int            @default(0)
+  featured       Boolean        @default(false)
+  isDemo         Boolean        @default(true)
+  clientName     String?
+  seoTitle       String?
+  seoDescription String?
+  data           Json
+  images         ProjectImage[]
+
+  @@index([status, sortOrder])
+  @@map("project")
+}
+
+model ProjectImage {
+  id        String     @id @default(cuid())
+  projectId String
+  project   Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  mediaId   String
+  media     MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  caption   String?
+  sortOrder Int        @default(0)
+
+  @@index([projectId])
+  @@map("project_image")
+}
+
+model BlogCategory {
+  id    String     @id @default(cuid())
+  slug  String     @unique
+  name  String
+  posts BlogPost[]
+
+  @@map("blog_category")
+}
+
+model BlogPost {
+  id             String        @id @default(cuid())
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  slug           String        @unique
+  title          String
+  status         ContentStatus @default(DRAFT)
+  // Shown on the site once status is PUBLISHED and this time has passed (scheduling).
+  publishAt      DateTime?
+  excerpt        String
+  body           String
+  authorName     String
+  tags           String[]
+  categoryId     String?
+  category       BlogCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  coverId        String?
+  cover          MediaAsset?   @relation(fields: [coverId], references: [id], onDelete: SetNull)
+  seoTitle       String?
+  seoDescription String?
+
+  @@index([status, publishAt])
+  @@map("blog_post")
+}
+
+// scope: "home", or "service:<slug>" for a service page.
+model Faq {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  scope     String        @default("home")
+  question  String
+  answer    String
+  status    ContentStatus @default(PUBLISHED)
+  sortOrder Int           @default(0)
+
+  @@index([scope, status, sortOrder])
+  @@map("faq")
+}
+
+// Only verified testimonials are ever shown (verified must be true and status PUBLISHED).
+model Testimonial {
+  id        String        @id @default(cuid())
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  quote     String
+  name      String
+  role      String?
+  company   String?
+  verified  Boolean       @default(false)
+  status    ContentStatus @default(DRAFT)
+  sortOrder Int           @default(0)
+
+  @@map("testimonial")
+}
+
+// Company facts and site-wide text, edited in /admin/settings. One row per key.
+model SiteSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+
+  @@map("site_setting")
+}
+
+// ---------- Media library ----------
+
+enum MediaKind {
+  IMAGE
+  DOCUMENT
+}
+
+model MediaAsset {
+  id           String         @id @default(cuid())
+  createdAt    DateTime       @default(now())
+  key          String         @unique
+  filename     String
+  mime         String
+  size         Int
+  kind         MediaKind
+  alt          String         @default("")
+  uploadedById String?
+  uploadedBy   User?          @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  projects     ProjectImage[]
+  posts        BlogPost[]
+
+  @@index([createdAt])
+  @@map("media_asset")
 }

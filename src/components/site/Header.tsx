@@ -4,8 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Logo } from "./Logo";
-import { services } from "@/content/services";
-import { industries } from "@/content/industries";
+type NavItem = { slug: string; title: string };
 
 type Menu = "services" | "industries" | null;
 
@@ -16,8 +15,9 @@ const links = [
   { href: "/contact", label: "Contact" },
 ];
 
-export function Header() {
-  const path = usePathname();
+export function HeaderView({ services, industries, path: rawPath }: { services: NavItem[]; industries: NavItem[]; path: string | null }) {
+  // null while the page shell is prerendered: nothing is marked active until the real path is known.
+  const path = rawPath ?? "";
   const [open, setOpen] = useState<Menu>(null);
   const [drawer, setDrawer] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -125,4 +125,10 @@ export function Header() {
       )}
     </header>
   );
+}
+
+// Reads the current path. Rendered inside <Suspense> (see SiteNav) so cached pages can be
+// regenerated after an admin edit; the fallback is the same header without an active item.
+export function Header(props: { services: NavItem[]; industries: NavItem[] }) {
+  return <HeaderView {...props} path={usePathname()} />;
 }

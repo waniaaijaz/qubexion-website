@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
@@ -32,6 +33,7 @@ export function LoginForm() {
       <div className="field"><label htmlFor="password">Password</label><input id="password" name="password" type="password" className="input" autoComplete="current-password" required /></div>
       {error && <p className="err" role="alert">{error}</p>}
       <button className="btn" type="submit" disabled={busy} aria-busy={busy}>{busy ? "Signing in..." : "Sign in"}</button>
+      <p><Link className="link" href="/admin/forgot">Forgot password?</Link></p>
     </form>
   );
 }

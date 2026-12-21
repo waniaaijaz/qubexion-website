@@ -13,7 +13,7 @@ const send = (body: unknown, ip = `10.0.0.${++n}`) =>
   POST(new Request("http://localhost/api/leads", { method: "POST", headers: { "content-type": "application/json", "x-forwarded-for": ip }, body: typeof body === "string" ? body : JSON.stringify(body) }));
 
 describe.skipIf(!process.env.DATABASE_URL)("POST /api/leads", () => {
-  beforeEach(async () => { await db().lead.deleteMany({ where: { email: { endsWith: "@example.com" }, fullName: { startsWith: "Api" } } }); await db().rateLimit.deleteMany(); });
+  beforeEach(async () => { await db().lead.deleteMany({ where: { email: { endsWith: "@example.com" }, fullName: { startsWith: "Api" } } }); await db().throttle.deleteMany(); });
   afterAll(async () => { await db().lead.deleteMany({ where: { fullName: { startsWith: "Api" } } }); await db().$disconnect(); });
 
   it("saves a valid inquiry with an audit event", async () => {
@@ -45,5 +45,18 @@ describe.skipIf(!process.env.DATABASE_URL)("POST /api/leads", () => {
     const codes = [];
     for (let i = 0; i < 6; i++) codes.push((await send(lead, "10.9.9.9")).status);
     expect(codes).toEqual([201, 201, 201, 201, 201, 429]);
+  });
+});
+
+describe.skipIf(!process.env.DATABASE_URL)("POST /api/leads duplicates", () => {
+  afterAll(async () => { await db().lead.deleteMany({ where: { fullName: "Api Twice" } }); });
+  it("returns the first inquiry for a repeated idempotency key", async () => {
+    const key = crypto.randomUUID();
+    const a = await send({ ...lead, fullName: "Api Twice", idempotencyKey: key });
+    const b = await send({ ...lead, fullName: "Api Twice", idempotencyKey: key });
+    expect(a.status).toBe(201);
+    expect(b.status).toBe(200);
+    expect((await a.json()).id).toBe((await b.json()).id);
+    expect(await db().lead.count({ where: { fullName: "Api Twice" } })).toBe(1);
   });
 });

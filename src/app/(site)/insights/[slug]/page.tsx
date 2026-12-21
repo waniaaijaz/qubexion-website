@@ -1,22 +1,26 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cta, Crumbs } from "@/components/site/Bits";
-import { getPost, posts } from "@/content/misc";
+import Markdown from "react-markdown";
+import { findBySlug, getPosts } from "@/lib/content/repo";
 import { site } from "@/config/site";
 
-export function generateStaticParams() {
-  return posts.map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const list = await getPosts();
+  return list.length ? list.map((p) => ({ slug: p.slug })) : [{ slug: "none" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const p = getPost((await params).slug);
+  const p = findBySlug(await getPosts(), (await params).slug);
   if (!p) return {};
-  return { title: p.title, description: p.excerpt, alternates: { canonical: `/insights/${p.slug}` }, openGraph: { type: "article", title: p.title, description: p.excerpt, publishedTime: p.date } };
+  return { title: p.seoTitle || p.title, description: p.seoDescription || p.excerpt, alternates: { canonical: `/insights/${p.slug}` }, openGraph: { type: "article", title: p.title, description: p.excerpt, publishedTime: p.date } };
 }
 
-export default async function PostPage({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getPost((await params).slug);
+async function PostPageBody({ params }: { params: Promise<{ slug: string }> }) {
+  const posts = await getPosts();
+  const p = findBySlug(posts, (await params).slug);
   if (!p) notFound();
   const url = `${site.url}/insights/${p.slug}`;
   const related = posts.filter((x) => x.slug !== p.slug && (x.category === p.category || x.tags.some((t) => p.tags.includes(t)))).slice(0, 3);
@@ -31,8 +35,13 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <Crumbs items={[{ href: "/insights", label: "Insights" }, { label: p.title }]} />
         <h1 className="h1" style={{ marginTop: 24, maxWidth: "20ch" }}>{p.title}</h1>
         <p className="hint" style={{ marginTop: 20 }}>{p.author} · <time dateTime={p.date}>{date}</time> · {p.minutes} min read · {p.category}</p>
+        {p.cover && (
+          // eslint-disable-next-line @next/next/no-img-element -- served from object storage through /media
+          <img src={p.cover.src} alt={p.cover.alt} style={{ marginTop: 40, width: "100%", height: "auto", borderRadius: "var(--r-sm)" }} />
+        )}
         <div className="prose" style={{ marginTop: 48, fontSize: 19 }}>
-          {p.body.map((para, i) => <p key={i}>{para}</p>)}
+          {/* Markdown is rendered without raw HTML, so article text cannot inject scripts. */}
+          <Markdown skipHtml allowedElements={["p", "h2", "h3", "ul", "ol", "li", "strong", "em", "a", "blockquote", "code", "pre"]} components={{ a: ({ href, children }) => <a className="link" href={href} rel={href?.startsWith("/") ? undefined : "noopener noreferrer"}>{children}</a> }}>{p.body}</Markdown>
         </div>
         <div style={{ marginTop: 48, display: "flex", flexWrap: "wrap", gap: 16, alignItems: "center" }}>
           <span className="label">Share</span>
@@ -50,5 +59,15 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       )}
       <Cta source={`insight:${p.slug}`} />
     </>
+  );
+}
+
+// params are read inside <Suspense> so the page can be regenerated after a CMS edit
+// (and new slugs added in /admin get an instant shell, then the full page).
+export default function PostPage(props: { params: Promise<{ slug: string }> }) {
+  return (
+    <Suspense fallback={<section className="wrap phero" aria-busy="true"><p className="muted">Loading...</p></section>}>
+      <PostPageBody {...props} />
+    </Suspense>
   );
 }

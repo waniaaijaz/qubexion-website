@@ -1,26 +1,27 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { lowerTitle } from "@/lib/text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cta, ExampleForm, PageHero } from "@/components/site/Bits";
-import { getIndustry, industries } from "@/content/industries";
-import { getService } from "@/content/services";
-import { projects } from "@/content/misc";
+import { findBySlug, getIndustries, getProjects, getServices } from "@/lib/content/repo";
 
-export function generateStaticParams() {
-  return industries.map((s) => ({ slug: s.slug }));
+export async function generateStaticParams() {
+  const list = await getIndustries();
+  return list.length ? list.map((s) => ({ slug: s.slug })) : [{ slug: "none" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const s = getIndustry((await params).slug);
+  const s = findBySlug(await getIndustries(), (await params).slug);
   if (!s) return {};
-  return { title: `Software for ${lowerTitle(s.title)}`, description: s.short, alternates: { canonical: `/industries/${s.slug}` } };
+  return { title: s.seoTitle || `Software for ${lowerTitle(s.title)}`, description: s.seoDescription || s.short, alternates: { canonical: `/industries/${s.slug}` } };
 }
 
-export default async function IndustryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const s = getIndustry((await params).slug);
+async function IndustryPageBody({ params }: { params: Promise<{ slug: string }> }) {
+  const [industries, services, projects] = await Promise.all([getIndustries(), getServices(), getProjects()]);
+  const s = findBySlug(industries, (await params).slug);
   if (!s) notFound();
-  const svc = s.services.map(getService).filter((x) => !!x);
+  const svc = s.services.map((x) => findBySlug(services, x)).filter((x) => !!x);
   const cases = projects.filter((p) => p.industry === s.slug);
 
   return (
@@ -74,5 +75,15 @@ export default async function IndustryPage({ params }: { params: Promise<{ slug:
 
       <Cta title={`Working in ${lowerTitle(s.title)}?`} text="Tell us how your operation runs today and where it slows down. We will tell you honestly whether software will help." source={s.slug} />
     </>
+  );
+}
+
+// params are read inside <Suspense> so the page can be regenerated after a CMS edit
+// (and new slugs added in /admin get an instant shell, then the full page).
+export default function IndustryPage(props: { params: Promise<{ slug: string }> }) {
+  return (
+    <Suspense fallback={<section className="wrap phero" aria-busy="true"><p className="muted">Loading...</p></section>}>
+      <IndustryPageBody {...props} />
+    </Suspense>
   );
 }

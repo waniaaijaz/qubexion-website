@@ -21,10 +21,10 @@ export async function rateLimit(key: string, max: number, windowSec: number): Pr
   const now = new Date();
   const resetAt = new Date(now.getTime() + windowSec * 1000);
   const rows = await db().$queryRaw<{ count: number; resetAt: Date }[]>`
-    INSERT INTO rate_limit (key, count, "resetAt") VALUES (${key}, 1, ${resetAt})
+    INSERT INTO throttle (key, count, "resetAt") VALUES (${key}, 1, ${resetAt})
     ON CONFLICT (key) DO UPDATE SET
-      count = CASE WHEN rate_limit."resetAt" < ${now} THEN 1 ELSE rate_limit.count + 1 END,
-      "resetAt" = CASE WHEN rate_limit."resetAt" < ${now} THEN ${resetAt} ELSE rate_limit."resetAt" END
+      count = CASE WHEN throttle."resetAt" < ${now} THEN 1 ELSE throttle.count + 1 END,
+      "resetAt" = CASE WHEN throttle."resetAt" < ${now} THEN ${resetAt} ELSE throttle."resetAt" END
     RETURNING count, "resetAt"`;
   const r = rows[0];
   return { ok: r.count <= max, remaining: Math.max(0, max - r.count), resetAt: r.resetAt };

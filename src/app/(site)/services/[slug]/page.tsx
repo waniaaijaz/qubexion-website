@@ -1,20 +1,22 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { lowerTitle } from "@/lib/text";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cta, ExampleTable, Faq, PageHero } from "@/components/site/Bits";
-import { getService, services } from "@/content/services";
-import { projects } from "@/content/misc";
+import { findBySlug, getProjects, getServices } from "@/lib/content/repo";
 import { site } from "@/config/site";
 
-export function generateStaticParams() {
-  return services.map((s) => ({ slug: s.slug }));
+export async function generateStaticParams() {
+  const list = await getServices();
+  return list.length ? list.map((s) => ({ slug: s.slug })) : [{ slug: "none" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const s = getService((await params).slug);
+  const s = findBySlug(await getServices(), (await params).slug);
   if (!s) return {};
-  return { title: s.title, description: s.short, alternates: { canonical: `/services/${s.slug}` }, openGraph: { title: s.title, description: s.short } };
+  const title = s.seoTitle || s.title, description = s.seoDescription || s.short;
+  return { title, description, alternates: { canonical: `/services/${s.slug}` }, openGraph: { title, description } };
 }
 
 const approach = [
@@ -24,10 +26,11 @@ const approach = [
   { t: "Run", d: "Launch, training and support afterwards." },
 ];
 
-export default async function ServicePage({ params }: { params: Promise<{ slug: string }> }) {
-  const s = getService((await params).slug);
+async function ServicePageBody({ params }: { params: Promise<{ slug: string }> }) {
+  const [services, projects] = await Promise.all([getServices(), getProjects()]);
+  const s = findBySlug(services, (await params).slug);
   if (!s) notFound();
-  const related = s.related.map(getService).filter((x) => !!x);
+  const related = s.related.map((r) => findBySlug(services, r)).filter((x) => !!x);
   const examples = projects.filter((p) => p.services.includes(s.slug));
   const ld = { "@context": "https://schema.org", "@type": "Service", name: s.title, description: s.short, provider: { "@id": `${site.url}/#org` }, areaServed: "Worldwide", url: `${site.url}/services/${s.slug}` };
 
@@ -88,7 +91,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
               <div style={{ marginTop: 48 }}>
                 <p className="label">Related work</p>
                 <ul className="plain" style={{ marginTop: 12 }}>
-                  {examples.map((p) => <li key={p.slug}><Link className="link" href={`/work/${p.slug}`}>{p.title}</Link> <span className="demo-tag" style={{ marginLeft: 8 }}>Demonstration</span></li>)}
+                  {examples.map((p) => <li key={p.slug}><Link className="link" href={`/work/${p.slug}`}>{p.title}</Link>{p.isDemo && <span className="demo-tag" style={{ marginLeft: 8 }}>Demonstration</span>}</li>)}
                 </ul>
               </div>
             )}
@@ -96,7 +99,7 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
         </div>
       </section>
 
-      <Faq items={s.faqs} title={`Questions about ${lowerTitle(s.title)}`} />
+      {s.faqs.length > 0 && <Faq items={s.faqs} title={`Questions about ${lowerTitle(s.title)}`} />}
 
       <section className="wrap section-tight rule">
         <p className="label">Related services</p>
@@ -107,5 +110,15 @@ export default async function ServicePage({ params }: { params: Promise<{ slug: 
 
       <Cta title={`Planning ${lowerTitle(s.title)}?`} source={s.slug} />
     </>
+  );
+}
+
+// params are read inside <Suspense> so the page can be regenerated after a CMS edit
+// (and new slugs added in /admin get an instant shell, then the full page).
+export default function ServicePage(props: { params: Promise<{ slug: string }> }) {
+  return (
+    <Suspense fallback={<section className="wrap phero" aria-busy="true"><p className="muted">Loading...</p></section>}>
+      <ServicePageBody {...props} />
+    </Suspense>
   );
 }

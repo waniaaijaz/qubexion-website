@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Cta, PageHero, Rows } from "@/components/site/Bits";
-import { industries } from "@/content/industries";
+import { getIndustries } from "@/lib/content/repo";
 
 export const metadata: Metadata = {
   title: "Industries",
@@ -8,7 +8,8 @@ export const metadata: Metadata = {
   alternates: { canonical: "/industries" },
 };
 
-export default function IndustriesPage() {
+export default async function IndustriesPage() {
+  const industries = await getIndustries();
   return (
     <>
       <PageHero crumbs={[{ label: "Industries" }]} title="Industries we build for" lede="Each sector has its own rules, records and rhythms. These pages describe the problems we see and the systems we can build. They do not list clients." />

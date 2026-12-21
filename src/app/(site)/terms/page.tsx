@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Legal } from "@/components/site/Legal";
-import { site } from "@/config/site";
+import { getSettings } from "@/lib/content/repo";
 
 export const metadata: Metadata = { title: "Terms and conditions", description: "Terms for using the Qubexion Tech website.", alternates: { canonical: "/terms" } };
 
-export default function Terms() {
+export default async function Terms() {
+  const site = await getSettings();
   const who = site.legalName || "[Company legal name]";
   return (
     <Legal title="Terms and conditions" updated="Draft, December 2026">

@@ -2,9 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { posts as P } from "@/content/misc";
-
-type Post = (typeof P)[number];
+import type { PublicPost as Post } from "@/lib/content/repo";
 
 export function InsightsBrowser({ posts }: { posts: Post[] }) {
   const [q, setQ] = useState("");
@@ -14,7 +12,7 @@ export function InsightsBrowser({ posts }: { posts: Post[] }) {
   const tags = [...new Set(posts.flatMap((p) => p.tags))];
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return posts.filter((p) => (!cat || p.category === cat) && (!tag || p.tags.includes(tag)) && (!t || (p.title + " " + p.excerpt + " " + p.body.join(" ")).toLowerCase().includes(t)));
+    return posts.filter((p) => (!cat || p.category === cat) && (!tag || p.tags.includes(tag)) && (!t || (p.title + " " + p.excerpt + " " + p.body).toLowerCase().includes(t)));
   }, [posts, q, cat, tag]);
 
   return (

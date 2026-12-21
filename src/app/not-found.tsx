@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Header } from "@/components/site/Header";
+import { SiteNav } from "@/components/site/SiteNav";
 import { Footer } from "@/components/site/Footer";
 
 export default function NotFound() {
   return (
     <>
-    <Header />
+    <SiteNav />
     <main id="main">
     <section className="wrap section">
       <p className="label">Error 404</p>

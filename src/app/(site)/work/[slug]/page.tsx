@@ -1,26 +1,27 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Cta, ExampleTable, PageHero } from "@/components/site/Bits";
-import { getProject, projects } from "@/content/misc";
-import { getIndustry } from "@/content/industries";
-import { getService } from "@/content/services";
+import { findBySlug, getIndustries, getProjects, getServices } from "@/lib/content/repo";
 
-export function generateStaticParams() {
-  return projects.map((p) => ({ slug: p.slug }));
+export async function generateStaticParams() {
+  const list = await getProjects();
+  return list.length ? list.map((p) => ({ slug: p.slug })) : [{ slug: "none" }];
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
-  const p = getProject((await params).slug);
+  const p = findBySlug(await getProjects(), (await params).slug);
   if (!p) return {};
-  return { title: p.title, description: p.overview, alternates: { canonical: `/work/${p.slug}` } };
+  return { title: p.seoTitle || p.title, description: p.seoDescription || p.overview, alternates: { canonical: `/work/${p.slug}` } };
 }
 
-export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
-  const p = getProject((await params).slug);
+async function ProjectPageBody({ params }: { params: Promise<{ slug: string }> }) {
+  const [projects, industries, services] = await Promise.all([getProjects(), getIndustries(), getServices()]);
+  const p = findBySlug(projects, (await params).slug);
   if (!p) notFound();
-  const ind = getIndustry(p.industry);
-  const svc = p.services.map(getService).filter((x) => !!x);
+  const ind = findBySlug(industries, p.industry);
+  const svc = p.services.map((x) => findBySlug(services, x)).filter((x) => !!x);
 
   return (
     <>
@@ -33,6 +34,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
           <dl className="plain" style={{ margin: 0 }}>
             <div className="cell" style={{ paddingTop: 0, borderTop: 0 }}><dt className="label">Industry</dt><dd style={{ margin: "6px 0 0" }}>{ind ? <Link className="link" href={`/industries/${ind.slug}`}>{ind.title}</Link> : p.industry}</dd></div>
             <div className="cell"><dt className="label">Services</dt><dd style={{ margin: "6px 0 0" }}>{svc.map((s, i) => <span key={s.slug}>{i > 0 && ", "}<Link className="link" href={`/services/${s.slug}`}>{s.title}</Link></span>)}</dd></div>
+            {p.clientName && <div className="cell"><dt className="label">Client</dt><dd style={{ margin: "6px 0 0" }}>{p.clientName}</dd></div>}
             <div className="cell"><dt className="label">Technology</dt><dd style={{ margin: "6px 0 0" }}>{p.stack.join(", ")}</dd></div>
           </dl>
           <div className="prose">
@@ -56,7 +58,32 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         </div>
       </section>
 
+      {p.images.length > 0 && (
+        <section className="wrap section rule" aria-labelledby="shots">
+          <h2 className="h2" id="shots">Screens</h2>
+          <div className="shots">
+            {p.images.map((im) => (
+              <figure key={im.src}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- served from object storage through /media */}
+                <img src={im.src} alt={im.alt} loading="lazy" decoding="async" />
+                {im.caption && <figcaption className="hint">{im.caption}</figcaption>}
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
+
       <Cta title="Need something like this?" source={p.slug} />
     </>
+  );
+}
+
+// params are read inside <Suspense> so the page can be regenerated after a CMS edit
+// (and new slugs added in /admin get an instant shell, then the full page).
+export default function ProjectPage(props: { params: Promise<{ slug: string }> }) {
+  return (
+    <Suspense fallback={<section className="wrap phero" aria-busy="true"><p className="muted">Loading...</p></section>}>
+      <ProjectPageBody {...props} />
+    </Suspense>
   );
 }

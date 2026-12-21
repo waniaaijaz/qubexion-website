@@ -6,6 +6,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { z } from "zod";
 import { Turnstile } from "./Turnstile";
+import { Attachments, type Uploaded } from "./Attachments";
+import { track } from "@/lib/track";
 import { BUDGETS, KINDS, TIMELINES, leadSchema } from "@/lib/validation/lead";
 
 type In = z.input<typeof leadSchema>;
@@ -22,10 +24,13 @@ const DRAFT_KEY = "qx-inquiry-draft";
 
 type Status = { kind: "idle" } | { kind: "sending" } | { kind: "done"; mailed: boolean } | { kind: "error"; message: string };
 
-export function ContactForm({ services, industries, email }: { services: Opt[]; industries: Opt[]; email: string }) {
+export function ContactForm({ services, industries, email, uploads }: { services: Opt[]; industries: Opt[]; email: string; uploads: boolean }) {
   const [step, setStep] = useState(0);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
   const [captcha, setCaptcha] = useState("");
+  const [files, setFiles] = useState<Uploaded[]>([]);
+  // One key per draft: a double click or a retry cannot create two inquiries.
+  const idem = useRef<string>("");
   const headRef = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
 
@@ -48,7 +53,7 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
   // Keep a draft so nothing is lost if sending fails or the tab reloads
   useEffect(() => {
     return subscribe({ formState: { values: true }, callback: ({ values: v }) => {
-      if (!started.current) started.current = true; // analytics "form start" hook goes here in Phase 5
+      if (!started.current) { started.current = true; track("Inquiry started"); }
       try {
         const { consent: _c, website: _w, ...rest } = v;
         void _c; void _w;
@@ -73,10 +78,11 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
   const onSubmit = async (data: Out) => {
     setStatus({ kind: "sending" });
     try {
-      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, turnstileToken: captcha }) });
+      const res = await fetch("/api/leads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, turnstileToken: captcha, idempotencyKey: (idem.current ||= crypto.randomUUID()), attachments: files.map(({ key, name }) => ({ key, name })) }) });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
         sessionStorage.removeItem(DRAFT_KEY);
+        track("Inquiry sent", { service: data.service });
         setStatus({ kind: "done", mailed: Boolean(json.mailed) });
         return;
       }
@@ -85,6 +91,7 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
         : json.error === "validation" ? "Some answers need checking. Please review the steps and try again."
         : json.error === "rate_limited" ? "Too many inquiries were sent from this connection. Please wait a few minutes and try again."
         : json.error === "captcha" ? "The spam check did not pass. Please complete it and try again."
+        : json.error === "attachment" ? `${json.file ?? "An attached file"} could not be accepted. Please remove it and try again, or email it to us.`
         : "We could not send your inquiry. Your answers are saved. Please try again or email us.";
       setStatus({ kind: "error", message });
     } catch {
@@ -153,7 +160,7 @@ export function ContactForm({ services, industries, email }: { services: Opt[]; 
       </div>
 
       <div style={{ display: step === 2 ? "grid" : "none", gap: 20 }}>
-        <p className="muted" style={{ margin: 0 }}>Have a brief or reference files? Email them after you send this, and we will add them to your inquiry.</p>
+        {uploads ? <Attachments onChange={setFiles} /> : <p className="muted" style={{ margin: 0 }}>Have a brief or reference files? Email them after you send this, and we will add them to your inquiry.</p>}
         <label style={{ display: "flex", gap: 12, alignItems: "flex-start", fontWeight: 400 }}>
           <input type="checkbox" style={{ marginTop: 6, width: 18, height: 18 }} {...reg("consent")} {...a11y("consent")} />
           <span>I agree that Qubexion Tech may store these details to reply to my inquiry, as described in the <Link className="link" href="/privacy">privacy policy</Link>.</span>

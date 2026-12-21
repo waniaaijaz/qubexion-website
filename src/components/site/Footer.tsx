@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Logo } from "./Logo";
-import { services } from "@/content/services";
-import { industries } from "@/content/industries";
 import { site } from "@/config/site";
+import { getIndustries, getServices, getSettings } from "@/lib/content/repo";
 
-export function Footer() {
+export async function Footer() {
+  const [services, industries, s] = await Promise.all([getServices(), getIndustries(), getSettings()]);
   return (
     <footer className="ftr">
       <div className="wrap">
@@ -15,9 +15,10 @@ export function Footer() {
               Custom software, mobile apps and AI systems for growing businesses. Designed and built in Pakistan.
             </p>
             <ul style={{ marginTop: 24 }}>
-              <li><a href={`mailto:${site.email}`}>{site.email}</a></li>
-              <li><a href={site.phone.href}>{site.phone.display}</a></li>
-              <li style={{ color: "var(--on-dark-mute)" }}>{site.hours}</li>
+              <li><a href={`mailto:${s.email}`}>{s.email}</a></li>
+              {s.showPhone && s.phoneHref && <li><a href={s.phoneHref}>{s.phoneDisplay}</a></li>}
+              {s.hours && <li style={{ color: "var(--on-dark-mute)" }}>{s.hours}</li>}
+              {s.social.map((l) => <li key={l.href}><a href={l.href} rel="noopener noreferrer">{l.label}</a></li>)}
             </ul>
           </div>
           <div>

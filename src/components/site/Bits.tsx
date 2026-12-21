@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { site } from "@/config/site";
+import { getSettings } from "@/lib/content/repo";
 
 export function Crumbs({ items }: { items: { href?: string; label: string }[] }) {
   const all = [{ href: "/", label: "Home" }, ...items];
@@ -50,8 +51,9 @@ export function Faq({ items, title = "Questions we are often asked" }: { items: 
   );
 }
 
-export function Cta({ title = "Let's build yours", text = "One call with an engineer. You leave with a plan and a cost range.", source }: { title?: string; text?: string; source?: string }) {
+export async function Cta({ title = "Let's build yours", text = "One call with an engineer. You leave with a plan and a cost range.", source }: { title?: string; text?: string; source?: string }) {
   const q = source ? `?from=${encodeURIComponent(source)}` : "";
+  const { email } = await getSettings();
   return (
     <section className="teal">
       <div className="wrap section-tight cta">
@@ -61,7 +63,7 @@ export function Cta({ title = "Let's build yours", text = "One call with an engi
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
           <Link href={`/contact${q}`} className="btn btn-light">Start a project</Link>
-          <a href={`mailto:${site.email}`} className="btn btn-line" style={{ color: "var(--on-dark)", borderColor: "var(--on-dark)" }}>{site.email}</a>
+          <a href={`mailto:${email}`} className="btn btn-line" style={{ color: "var(--on-dark)", borderColor: "var(--on-dark)" }}>{email}</a>
         </div>
       </div>
     </section>

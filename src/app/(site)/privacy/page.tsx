@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import { Legal } from "@/components/site/Legal";
-import { site } from "@/config/site";
+import { getSettings } from "@/lib/content/repo";
 
 export const metadata: Metadata = { title: "Privacy policy", description: "How Qubexion Tech collects and uses information.", alternates: { canonical: "/privacy" } };
 
-export default function Privacy() {
+export default async function Privacy() {
+  const site = await getSettings();
   const who = site.legalName || "[Company legal name]";
   return (
     <Legal title="Privacy policy" updated="Draft, December 2026">
@@ -30,7 +31,7 @@ export default function Privacy() {
       <h2>Your rights</h2>
       <p>You can ask to see, correct or delete the information we hold about you, or object to how we use it. We will respond within 30 days.</p>
       <h2>Contact for privacy questions</h2>
-      <p>Email <a className="link" href={`mailto:${site.email}`}>{site.email}</a>. [Add postal address.]</p>
+      <p>Email <a className="link" href={`mailto:${site.email}`}>{site.email}</a>.{site.postalAddress ? ` Post: ${site.postalAddress}.` : " [Add postal address.]"}</p>
     </Legal>
   );
 }

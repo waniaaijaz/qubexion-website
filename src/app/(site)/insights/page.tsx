@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { Cta, PageHero } from "@/components/site/Bits";
 import { InsightsBrowser } from "@/components/site/InsightsBrowser";
-import { posts } from "@/content/misc";
+import { getPosts } from "@/lib/content/repo";
 
 export const metadata: Metadata = { title: "Insights", description: "Practical notes on planning, building and running business software.", alternates: { canonical: "/insights" } };
 
-export default function InsightsPage() {
+export default async function InsightsPage() {
+  const posts = await getPosts();
   return (
     <>
       <PageHero crumbs={[{ label: "Insights" }]} title="Insights" lede="Short, practical notes on planning and building software for a business. Written by the people who do the work." />
