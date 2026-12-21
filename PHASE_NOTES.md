@@ -31,7 +31,7 @@
 - Playwright: form step validation, consent check, honest failure message, draft kept after reload,
   keyboard dropdown and Esc, API returns 422 for bad input, 404 page. All passed.
 
-## Run it with Claude Code
+## Run it locally
 ```bash
 unzip qubexion-web.zip && cd qubexion-web
 npm install
